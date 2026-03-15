@@ -1,0 +1,1159 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXUS Command Center</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #f3f5f8;
+            --bg-soft: #edf1f6;
+            --surface: #ffffff;
+            --surface-2: #f8fafc;
+            --line: #e5e7eb;
+            --line-strong: #d1d5db;
+            --heading: #111827;
+            --text: #4b5563;
+            --muted: #9ca3af;
+            --brand: #3b82f6;
+            --brand-dark: #2563eb;
+            --ok: #059669;
+            --warn: #d97706;
+            --radius: 16px;
+            --radius-sm: 12px;
+            --shadow: 0 10px 30px rgba(17, 24, 39, 0.06);
+            --shadow-lg: 0 24px 60px rgba(17, 24, 39, 0.22);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            color: var(--text);
+            background:
+                radial-gradient(circle at 16% 18%, rgba(37, 99, 235, 0.08), transparent 34%),
+                radial-gradient(circle at 84% 12%, rgba(15, 23, 42, 0.05), transparent 30%),
+                linear-gradient(180deg, #f7f9fc 0%, #eff3f8 100%);
+            overflow-x: hidden;
+        }
+
+        .particles-container {
+            position: fixed;
+            inset: 0;
+            z-index: -2;
+            pointer-events: none;
+            opacity: 0.35;
+        }
+
+        #particlesCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .dashboard {
+            max-width: 1560px;
+            margin: 0 auto;
+            padding: 18px;
+            display: grid;
+            grid-template-columns: repeat(12, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 18px;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            border-color: var(--line-strong);
+            box-shadow: 0 14px 32px rgba(17, 24, 39, 0.08);
+        }
+
+        .header {
+            grid-column: span 12;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px 16px;
+        }
+
+        .brand {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--heading);
+            letter-spacing: -0.4px;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-left: auto;
+        }
+
+        .user-pill {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            background: var(--surface-2);
+            border: 1px solid var(--line);
+        }
+
+        .avatar {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            color: #fff;
+            font-weight: 700;
+            font-size: 0.72rem;
+            background: linear-gradient(135deg, #4f46e5, #3b82f6);
+        }
+
+        .user-meta {
+            line-height: 1.2;
+        }
+
+        .user-meta strong {
+            display: block;
+            color: var(--heading);
+            font-size: 0.82rem;
+            font-weight: 600;
+        }
+
+        .user-meta span {
+            font-size: 0.68rem;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            font-weight: 600;
+        }
+
+        .btn {
+            border: 1px solid transparent;
+            border-radius: 10px;
+            height: 38px;
+            padding: 0 14px;
+            font-family: 'Space Grotesk', sans-serif;
+            font-weight: 600;
+            font-size: 0.82rem;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+
+        .btn:active { transform: scale(0.98); }
+
+        .btn-simulate {
+            color: #fff;
+            background: linear-gradient(135deg, var(--brand), var(--brand-dark));
+            box-shadow: 0 8px 18px rgba(37, 99, 235, 0.22);
+        }
+
+        .btn-simulate:hover { box-shadow: 0 10px 22px rgba(37, 99, 235, 0.26); }
+
+        .btn-reset {
+            color: #334155;
+            background: #fff;
+            border-color: var(--line-strong);
+        }
+
+        .btn-map {
+            color: var(--brand-dark);
+            background: #eff6ff;
+            border-color: #bfdbfe;
+            height: 32px;
+            padding: 0 10px;
+            font-size: 0.76rem;
+        }
+
+        .map-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .kpi {
+            grid-column: span 3;
+            text-align: center;
+            background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+        }
+
+        .kpi-value {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 2.35rem;
+            font-weight: 700;
+            line-height: 1;
+            color: var(--heading);
+        }
+
+        .kpi-label {
+            margin-top: 8px;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 0.72rem;
+            font-weight: 600;
+        }
+
+        .kpi-indicator {
+            margin-top: 10px;
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 999px;
+            font-size: 0.68rem;
+            color: var(--ok);
+            background: #ecfdf5;
+            border: 1px solid #a7f3d0;
+        }
+
+        .panel-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .panel-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.98rem;
+            font-weight: 600;
+            color: var(--heading);
+            letter-spacing: 0.2px;
+        }
+
+        .map-panel {
+            grid-column: span 7;
+            min-height: 440px;
+        }
+
+        #mapCanvas {
+            width: 100%;
+            height: 360px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--line);
+            overflow: hidden;
+        }
+
+        .map-tip {
+            margin-top: 8px;
+            color: #94a3b8;
+            font-size: 0.76rem;
+        }
+
+        .location-status {
+            margin-top: 5px;
+            font-size: 0.74rem;
+            color: #64748b;
+        }
+
+        .location-status.ok {
+            color: #047857;
+        }
+
+        .location-status.warn {
+            color: #b45309;
+        }
+
+        .store-panel {
+            grid-column: span 5;
+            min-height: 440px;
+        }
+
+        .menu-wrap {
+            width: 100%;
+            height: 372px;
+            overflow: hidden;
+            border: 1px solid var(--line);
+            border-radius: var(--radius-sm);
+            background: linear-gradient(180deg, #ffffff, #f8fafc);
+        }
+
+        .menu {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        .menu__item {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            border-top: 1px solid var(--line);
+        }
+
+        .menu__item:first-child { border-top: none; }
+
+        .menu__item-link {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            text-decoration: none;
+            font-family: 'Space Grotesk', sans-serif;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+            font-weight: 600;
+            color: #1f2937;
+                font-size: clamp(0.8rem, 0.9vw, 0.95rem);
+                cursor: pointer;
+        }
+
+        .marquee {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
+            transform: translate3d(0, 101%, 0);
+            background: #111827;
+        }
+
+        .marquee__inner-wrap {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        .marquee__inner {
+            display: flex;
+            align-items: center;
+            width: fit-content;
+            height: 100%;
+            will-change: transform;
+        }
+
+        .marquee__part {
+            display: flex;
+            align-items: center;
+            flex-shrink: 0;
+            color: #f8fafc;
+        }
+
+        .marquee__part span {
+            white-space: nowrap;
+            text-transform: uppercase;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: clamp(0.72rem, 0.88vw, 0.88rem);
+            font-weight: 500;
+            letter-spacing: 0.55px;
+            padding: 0 0.6vw;
+        }
+
+        .marquee__img {
+            width: 98px;
+            height: 24px;
+            margin: 0 1vw;
+            border-radius: 99px;
+            background-size: cover;
+            background-position: center;
+            border: 1px solid rgba(255,255,255,0.18);
+        }
+
+        .alerts-panel,
+        .log-panel {
+            grid-column: span 6;
+        }
+
+        .pulse-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--ok);
+            display: inline-block;
+            box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.5);
+            animation: pulse 1.7s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.45); }
+            70% { box-shadow: 0 0 0 10px rgba(5, 150, 105, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0); }
+        }
+
+        .alert-line {
+            font-size: 0.88rem;
+            color: #6b7280;
+            margin-bottom: 10px;
+            line-height: 1.5;
+        }
+
+        .log-entry {
+            margin-bottom: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.8rem;
+            color: #0f766e;
+            border-left: 2px solid #14b8a6;
+            padding-left: 8px;
+        }
+
+        .map-modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(17, 24, 39, 0.48);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            padding: 20px;
+        }
+
+        .map-modal.show { display: flex; }
+
+        .map-modal-card {
+            width: min(1220px, 96vw);
+            height: min(84vh, 820px);
+            border-radius: 14px;
+            background: #ffffff;
+            border: 1px solid #d1d5db;
+            box-shadow: var(--shadow-lg);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .map-modal-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 14px;
+            border-bottom: 1px solid var(--line);
+            background: #f9fafb;
+        }
+
+        .map-modal-title {
+            color: #1f2937;
+            font-weight: 600;
+            font-size: 0.9rem;
+            letter-spacing: 0.25px;
+        }
+
+        .btn-close {
+            width: 34px;
+            height: 34px;
+            border-radius: 8px;
+            border: 1px solid var(--line-strong);
+            background: #fff;
+            color: #374151;
+            cursor: pointer;
+            font-size: 1rem;
+            line-height: 1;
+        }
+
+        #mapPopupCanvas {
+            flex: 1;
+            width: 100%;
+        }
+
+        @media (max-width: 1160px) {
+            .kpi { grid-column: span 6; }
+            .map-panel,
+            .store-panel { grid-column: span 12; }
+            .alerts-panel,
+            .log-panel { grid-column: span 12; }
+            .menu-wrap { height: 320px; }
+        }
+
+        @media (max-width: 760px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+                padding: 12px;
+                gap: 12px;
+            }
+
+            .header,
+            .kpi,
+            .map-panel,
+            .store-panel,
+            .alerts-panel,
+            .log-panel {
+                grid-column: span 1;
+            }
+
+            .header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .header-right {
+                width: 100%;
+                flex-wrap: wrap;
+                margin-left: 0;
+            }
+
+            .user-pill {
+                order: 1;
+                width: 100%;
+                justify-content: center;
+            }
+
+            .btn-simulate,
+            .btn-reset {
+                flex: 1;
+            }
+
+            #mapCanvas { height: 300px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="particles-container">
+        <canvas id="particlesCanvas" aria-hidden="true"></canvas>
+    </div>
+
+    <div class="dashboard">
+        <div class="header card">
+            <div class="brand">NEXUS Command Center</div>
+            <div class="header-right">
+                <div class="user-pill">
+                    <div class="avatar">AS</div>
+                    <div class="user-meta">
+                        <strong>Arjun Sharma</strong>
+                        <span>Gold Tier</span>
+                    </div>
+                </div>
+                <button class="btn btn-simulate" id="simulateBtn" type="button">Start Simulation</button>
+                <button class="btn btn-reset" id="resetBtn" type="button">Reset</button>
+            </div>
+        </div>
+
+        <div class="card kpi">
+            <div class="kpi-value" id="stat-triggered">0</div>
+            <div class="kpi-label">Triggered</div>
+            <div class="kpi-indicator">+12% vs last hour</div>
+        </div>
+
+        <div class="card kpi">
+            <div class="kpi-value" id="stat-reached">0</div>
+            <div class="kpi-label">Reached</div>
+            <div class="kpi-indicator">Live feed</div>
+        </div>
+
+        <div class="card kpi">
+            <div class="kpi-value" id="stat-stores">5</div>
+            <div class="kpi-label">Active Stores</div>
+            <div class="kpi-indicator">All systems online</div>
+        </div>
+
+        <div class="card kpi">
+            <div class="kpi-value" id="stat-radius">100m</div>
+            <div class="kpi-label">Geo Radius</div>
+            <div class="kpi-indicator">High precision</div>
+        </div>
+
+        <div class="card map-panel">
+            <div class="panel-head">
+                <div class="panel-title">Map Monitor</div>
+                <div class="map-controls">
+                    <button class="btn btn-map" id="locateBtn" type="button">Use My Location</button>
+                    <button class="btn btn-map" id="openMapBtn" type="button">Open Large Map</button>
+                </div>
+            </div>
+            <div id="mapCanvas"></div>
+            <div class="map-tip">Click markers to inspect store locations.</div>
+            <div class="location-status" id="locationStatus">Location tracking is off.</div>
+        </div>
+
+        <div class="card store-panel">
+            <div class="panel-head">
+                <div class="panel-title">Store Performance</div>
+                <div style="font-size:0.76rem;color:#9ca3af;">Flowing list</div>
+            </div>
+            <div class="menu-wrap">
+                <nav class="menu" id="store-container"></nav>
+            </div>
+        </div>
+
+        <div class="card alerts-panel">
+            <div class="panel-head">
+                <div class="panel-title">Alerts</div>
+                <div style="display:flex;align-items:center;gap:6px;font-size:0.72rem;color:#9ca3af;">
+                    <span class="pulse-dot"></span> Online
+                </div>
+            </div>
+            <div id="alerts-container">
+                <p class="alert-line">System initialized.</p>
+                <p class="alert-line">Waiting for simulation trigger.</p>
+            </div>
+        </div>
+
+        <div class="card log-panel">
+            <div class="panel-head">
+                <div class="panel-title">System Log</div>
+            </div>
+            <div id="log-container">
+                <div class="log-entry">> System initialized...</div>
+                <div class="log-entry">> Awaiting command...</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="map-modal" id="mapModal" aria-hidden="true">
+        <div class="map-modal-card" role="dialog" aria-modal="true" aria-label="Expanded map">
+            <div class="map-modal-head">
+                <div class="map-modal-title">Expanded Map View</div>
+                <button class="btn-close" id="closeMapBtn" type="button" aria-label="Close map">x</button>
+            </div>
+            <div id="mapPopupCanvas"></div>
+        </div>
+    </div>
+
+    <script>
+        const particleConfig = {
+            particleColors: ['#94a3b8', '#cbd5e1', '#e2e8f0'],
+            particleCount: 170,
+            speed: 0.07,
+            particleBaseSize: 2.2,
+            moveParticlesOnHover: true,
+            particleHoverFactor: 1,
+            disableRotation: false,
+            pixelRatio: 1
+        };
+
+        function hexToRgb(hex) {
+            const value = hex.replace('#', '');
+            const parsed = Number.parseInt(value, 16);
+            return {
+                r: (parsed >> 16) & 255,
+                g: (parsed >> 8) & 255,
+                b: parsed & 255
+            };
+        }
+
+        function initParticlesBackground() {
+            const canvas = document.getElementById('particlesCanvas');
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+
+            const dpr = particleConfig.pixelRatio;
+            const mouse = { x: 0, y: 0, active: false };
+            const particles = [];
+            let width = 0;
+            let height = 0;
+            let centerX = 0;
+            let centerY = 0;
+            let elapsed = 0;
+
+            const palette = particleConfig.particleColors.map(hexToRgb);
+
+            function resize() {
+                width = window.innerWidth;
+                height = window.innerHeight;
+                centerX = width / 2;
+                centerY = height / 2;
+                canvas.width = Math.floor(width * dpr);
+                canvas.height = Math.floor(height * dpr);
+                canvas.style.width = `${width}px`;
+                canvas.style.height = `${height}px`;
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+
+            function spawnParticles() {
+                particles.length = 0;
+                for (let i = 0; i < particleConfig.particleCount; i += 1) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = (0.08 + Math.random() * 0.25) * particleConfig.speed * 7;
+                    const color = palette[Math.floor(Math.random() * palette.length)];
+                    particles.push({
+                        x: Math.random() * width,
+                        y: Math.random() * height,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        radius: particleConfig.particleBaseSize * (0.5 + Math.random() * 1.2),
+                        color,
+                        wobble: Math.random() * Math.PI * 2
+                    });
+                }
+            }
+
+            function onMove(event) {
+                if (!particleConfig.moveParticlesOnHover) return;
+                mouse.x = event.clientX;
+                mouse.y = event.clientY;
+                mouse.active = true;
+            }
+
+            function onLeave() {
+                mouse.active = false;
+            }
+
+            function update(deltaMs) {
+                elapsed += deltaMs * particleConfig.speed;
+                ctx.clearRect(0, 0, width, height);
+
+                const rotation = particleConfig.disableRotation ? 0 : elapsed * 0.00005;
+                const sinR = Math.sin(rotation);
+                const cosR = Math.cos(rotation);
+
+                particles.forEach((p) => {
+                    if (!particleConfig.disableRotation) {
+                        const relX = p.x - centerX;
+                        const relY = p.y - centerY;
+                        const rotX = relX * cosR - relY * sinR;
+                        const rotY = relX * sinR + relY * cosR;
+                        p.x = centerX + rotX * 0.9997;
+                        p.y = centerY + rotY * 0.9997;
+                    }
+
+                    if (mouse.active && particleConfig.moveParticlesOnHover) {
+                        const dx = p.x - mouse.x;
+                        const dy = p.y - mouse.y;
+                        const distSq = dx * dx + dy * dy;
+                        if (distSq > 2 && distSq < 24000) {
+                            const force = (particleConfig.particleHoverFactor * 20) / distSq;
+                            p.vx += dx * force;
+                            p.vy += dy * force;
+                        }
+                    }
+
+                    p.vx *= 0.994;
+                    p.vy *= 0.994;
+                    p.x += p.vx + Math.sin(elapsed * 0.001 + p.wobble) * 0.06;
+                    p.y += p.vy + Math.cos(elapsed * 0.001 + p.wobble) * 0.06;
+
+                    if (p.x < -20) p.x = width + 20;
+                    if (p.x > width + 20) p.x = -20;
+                    if (p.y < -20) p.y = height + 20;
+                    if (p.y > height + 20) p.y = -20;
+
+                    ctx.fillStyle = `rgba(${p.color.r}, ${p.color.g}, ${p.color.b}, 0.75)`;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+
+            let last = performance.now();
+            function loop(now) {
+                const delta = now - last;
+                last = now;
+                update(delta);
+                requestAnimationFrame(loop);
+            }
+
+            resize();
+            spawnParticles();
+            window.addEventListener('resize', () => {
+                resize();
+                spawnParticles();
+            });
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseleave', onLeave);
+            requestAnimationFrame(loop);
+        }
+
+        const initialStores = [
+            { name: 'Nike Sports Hub', category: 'Sports & Fitness', rating: 4.5, offers: 1, image: 'https://picsum.photos/420/120?random=21', lat: 17.4382, lng: 78.4983 },
+            { name: 'TechZone Electronics', category: 'Electronics', rating: 4.3, offers: 0, image: 'https://picsum.photos/420/120?random=22', lat: 17.4444, lng: 78.5029 },
+            { name: 'FreshMart Grocery', category: 'Grocery & Food', rating: 4.7, offers: 0, image: 'https://picsum.photos/420/120?random=23', lat: 17.4415, lng: 78.4931 },
+            { name: 'Fashion Forward', category: 'Apparel', rating: 4.2, offers: 0, image: 'https://picsum.photos/420/120?random=24', lat: 17.4358, lng: 78.5063 },
+            { name: 'BookWorld', category: 'Stationery', rating: 4.6, offers: 0, image: 'https://picsum.photos/420/120?random=25', lat: 17.4470, lng: 78.4972 }
+        ];
+
+        let stores = JSON.parse(JSON.stringify(initialStores));
+        let triggered = 0;
+        let reached = 0;
+        let popupMap = null;
+        const marqueeAnimations = [];
+
+        const statTriggeredEl = document.getElementById('stat-triggered');
+        const statReachedEl = document.getElementById('stat-reached');
+        const storeContainer = document.getElementById('store-container');
+        const alertsContainer = document.getElementById('alerts-container');
+        const logContainer = document.getElementById('log-container');
+
+        const simulateBtn = document.getElementById('simulateBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const locateBtn = document.getElementById('locateBtn');
+        const openMapBtn = document.getElementById('openMapBtn');
+        const closeMapBtn = document.getElementById('closeMapBtn');
+        const mapModal = document.getElementById('mapModal');
+        const locationStatus = document.getElementById('locationStatus');
+
+        const defaultCenter = [17.4400, 78.5000];
+        let locationWatchId = null;
+        let lastKnownPosition = null;
+        let userMarkerPreview = null;
+        let userAccuracyPreview = null;
+        let userMarkerPopup = null;
+        let userAccuracyPopup = null;
+
+        const previewMap = L.map('mapCanvas', {
+            center: defaultCenter,
+            zoom: 13,
+            attributionControl: false
+        });
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19
+        }).addTo(previewMap);
+
+        stores.forEach((store) => {
+            L.marker([store.lat, store.lng]).addTo(previewMap).bindPopup(store.name);
+        });
+
+        function setLocationStatus(message, tone = 'neutral') {
+            locationStatus.textContent = message;
+            locationStatus.classList.remove('ok', 'warn');
+            if (tone === 'ok') locationStatus.classList.add('ok');
+            if (tone === 'warn') locationStatus.classList.add('warn');
+        }
+
+        function updateUserMarkers(latLng, accuracyMeters) {
+            if (!userMarkerPreview) {
+                userMarkerPreview = L.circleMarker(latLng, {
+                    radius: 7,
+                    color: '#1d4ed8',
+                    weight: 2,
+                    fillColor: '#3b82f6',
+                    fillOpacity: 0.95
+                }).addTo(previewMap).bindPopup('Your live location');
+            } else {
+                userMarkerPreview.setLatLng(latLng);
+            }
+
+            if (!userAccuracyPreview) {
+                userAccuracyPreview = L.circle(latLng, {
+                    radius: Math.max(accuracyMeters, 10),
+                    color: '#60a5fa',
+                    weight: 1,
+                    fillColor: '#93c5fd',
+                    fillOpacity: 0.2
+                }).addTo(previewMap);
+            } else {
+                userAccuracyPreview.setLatLng(latLng);
+                userAccuracyPreview.setRadius(Math.max(accuracyMeters, 10));
+            }
+
+            if (popupMap) {
+                if (!userMarkerPopup) {
+                    userMarkerPopup = L.circleMarker(latLng, {
+                        radius: 8,
+                        color: '#1d4ed8',
+                        weight: 2,
+                        fillColor: '#3b82f6',
+                        fillOpacity: 0.95
+                    }).addTo(popupMap).bindPopup('Your live location');
+                } else {
+                    userMarkerPopup.setLatLng(latLng);
+                }
+
+                if (!userAccuracyPopup) {
+                    userAccuracyPopup = L.circle(latLng, {
+                        radius: Math.max(accuracyMeters, 10),
+                        color: '#60a5fa',
+                        weight: 1,
+                        fillColor: '#93c5fd',
+                        fillOpacity: 0.2
+                    }).addTo(popupMap);
+                } else {
+                    userAccuracyPopup.setLatLng(latLng);
+                    userAccuracyPopup.setRadius(Math.max(accuracyMeters, 10));
+                }
+            }
+        }
+
+        function stopLiveLocation(resetStatus = true) {
+            if (locationWatchId !== null && navigator.geolocation) {
+                navigator.geolocation.clearWatch(locationWatchId);
+                locationWatchId = null;
+            }
+            locateBtn.textContent = 'Use My Location';
+            if (resetStatus) setLocationStatus('Location tracking is off.');
+        }
+
+        function startLiveLocation() {
+            if (!navigator.geolocation) {
+                setLocationStatus('Geolocation is not supported in this browser.', 'warn');
+                return;
+            }
+
+            setLocationStatus('Requesting location permission...');
+
+            locationWatchId = navigator.geolocation.watchPosition(
+                (position) => {
+                    const latLng = [position.coords.latitude, position.coords.longitude];
+                    const accuracy = Math.round(position.coords.accuracy || 0);
+                    const accuracyLabel = Number.isFinite(accuracy) ? `±${accuracy}m` : 'unknown accuracy';
+
+                    lastKnownPosition = latLng;
+                    updateUserMarkers(latLng, position.coords.accuracy || 15);
+                    setLocationStatus(`Live location active (${accuracyLabel}).`, 'ok');
+                    locateBtn.textContent = 'Stop Tracking';
+
+                    if (!previewMap.getBounds().contains(latLng)) {
+                        previewMap.flyTo(latLng, 15, { duration: 0.8 });
+                    }
+
+                    if (popupMap && mapModal.classList.contains('show')) {
+                        popupMap.flyTo(latLng, 16, { duration: 0.8 });
+                    }
+                },
+                (error) => {
+                    const messages = {
+                        1: 'Location permission denied. Please allow browser access.',
+                        2: 'Location unavailable. Check GPS/network and try again.',
+                        3: 'Location request timed out. Try again.'
+                    };
+                    stopLiveLocation(false);
+                    setLocationStatus(messages[error.code] || 'Unable to detect location.', 'warn');
+                },
+                {
+                    enableHighAccuracy: true,
+                    timeout: 12000,
+                    maximumAge: 3000
+                }
+            );
+        }
+
+        function distMetric(x, y, x2, y2) {
+            const dx = x - x2;
+            const dy = y - y2;
+            return dx * dx + dy * dy;
+        }
+
+        function findClosestEdge(mouseX, mouseY, width, height) {
+            const topEdgeDist = distMetric(mouseX, mouseY, width / 2, 0);
+            const bottomEdgeDist = distMetric(mouseX, mouseY, width / 2, height);
+            return topEdgeDist < bottomEdgeDist ? 'top' : 'bottom';
+        }
+
+        function getRepetitions() {
+            const width = window.innerWidth;
+            if (width < 760) return 4;
+            if (width < 1160) return 5;
+            return 6;
+        }
+
+        function renderStores() {
+            marqueeAnimations.forEach((anim) => anim.kill());
+            marqueeAnimations.length = 0;
+            storeContainer.innerHTML = '';
+
+            const repetitions = getRepetitions();
+            stores.forEach((store) => {
+                const row = document.createElement('div');
+                row.className = 'menu__item';
+
+                const text = `${store.name} • ${store.category} • Rating ${store.rating} • ${store.offers} offers`;
+                const parts = Array.from({ length: repetitions }).map(() => `
+                    <div class="marquee__part">
+                        <span>${text}</span>
+                        <div class="marquee__img" style="background-image:url('${store.image}')"></div>
+                    </div>
+                `).join('');
+
+                row.innerHTML = `
+                    <a class="menu__item-link" href="#" aria-label="${store.name}">${store.name}</a>
+                    <div class="marquee">
+                        <div class="marquee__inner-wrap">
+                            <div class="marquee__inner" aria-hidden="true">${parts}</div>
+                        </div>
+                    </div>
+                `;
+
+                const link = row.querySelector('.menu__item-link');
+                const marquee = row.querySelector('.marquee');
+                const marqueeInner = row.querySelector('.marquee__inner');
+
+                const firstPart = marqueeInner.querySelector('.marquee__part');
+                const contentWidth = firstPart ? firstPart.offsetWidth : 320;
+                const anim = gsap.to(marqueeInner, {
+                    x: -contentWidth,
+                    duration: 15,
+                    ease: 'none',
+                    repeat: -1
+                });
+                marqueeAnimations.push(anim);
+
+                link.addEventListener('click', (event) => {
+                    event.preventDefault();
+                    previewMap.flyTo([store.lat, store.lng], 15, { duration: 0.65 });
+                });
+
+                link.addEventListener('mouseenter', (event) => {
+                    const rect = row.getBoundingClientRect();
+                    const x = event.clientX - rect.left;
+                    const y = event.clientY - rect.top;
+                    const edge = findClosestEdge(x, y, rect.width, rect.height);
+
+                    gsap.timeline({ defaults: { duration: 0.55, ease: 'expo.out' } })
+                        .set(marquee, { y: edge === 'top' ? '-101%' : '101%' }, 0)
+                        .set(marqueeInner, { y: edge === 'top' ? '101%' : '-101%' }, 0)
+                        .to([marquee, marqueeInner], { y: '0%' }, 0);
+                });
+
+                link.addEventListener('mouseleave', (event) => {
+                    const rect = row.getBoundingClientRect();
+                    const x = event.clientX - rect.left;
+                    const y = event.clientY - rect.top;
+                    const edge = findClosestEdge(x, y, rect.width, rect.height);
+
+                    gsap.timeline({ defaults: { duration: 0.55, ease: 'expo.out' } })
+                        .to(marquee, { y: edge === 'top' ? '-101%' : '101%' }, 0)
+                        .to(marqueeInner, { y: edge === 'top' ? '101%' : '-101%' }, 0);
+                });
+
+                storeContainer.appendChild(row);
+            });
+        }
+
+        function addLogEntry(text) {
+            const line = document.createElement('div');
+            line.className = 'log-entry';
+            line.textContent = text;
+            logContainer.appendChild(line);
+        }
+
+        function setAlerts(lines) {
+            alertsContainer.innerHTML = lines.map((line) => `<p class="alert-line">${line}</p>`).join('');
+        }
+
+        function animateNumber(el, start, end, duration) {
+            let startTime = null;
+            const step = (time) => {
+                if (!startTime) startTime = time;
+                const progress = Math.min((time - startTime) / duration, 1);
+                el.textContent = Math.floor(start + (end - start) * progress).toString();
+                if (progress < 1) requestAnimationFrame(step);
+            };
+            requestAnimationFrame(step);
+        }
+
+        function triggerSimulation() {
+            simulateBtn.disabled = true;
+            const oldText = simulateBtn.textContent;
+            simulateBtn.textContent = 'Processing...';
+            simulateBtn.style.opacity = '0.75';
+
+            const randomIndex = Math.floor(Math.random() * stores.length);
+            stores[randomIndex].offers += 1;
+
+            const nextTriggered = triggered + 1;
+            const nextReached = reached + 1;
+
+            animateNumber(statTriggeredEl, triggered, nextTriggered, 700);
+            animateNumber(statReachedEl, reached, nextReached, 900);
+
+            triggered = nextTriggered;
+            reached = nextReached;
+
+            renderStores();
+            setAlerts([
+                `Offer triggered for ${stores[randomIndex].name}.`,
+                'Push sent to nearby customers.',
+                'Campaign performance updated.'
+            ]);
+
+            addLogEntry('> Simulation started...');
+            addLogEntry(`> Offer triggered at ${stores[randomIndex].name}.`);
+            addLogEntry('> Metrics synchronized.');
+
+            setTimeout(() => {
+                simulateBtn.disabled = false;
+                simulateBtn.textContent = oldText;
+                simulateBtn.style.opacity = '1';
+            }, 1100);
+        }
+
+        function resetDashboard() {
+            stores = JSON.parse(JSON.stringify(initialStores));
+            triggered = 0;
+            reached = 0;
+            statTriggeredEl.textContent = '0';
+            statReachedEl.textContent = '0';
+
+            renderStores();
+            setAlerts([
+                'System reset complete.',
+                'Waiting for simulation trigger.'
+            ]);
+
+            logContainer.innerHTML = '';
+            addLogEntry('> Reset completed.');
+            addLogEntry('> Awaiting command...');
+            previewMap.setView(defaultCenter, 13);
+        }
+
+        function openMapModal() {
+            mapModal.classList.add('show');
+            mapModal.setAttribute('aria-hidden', 'false');
+
+            if (!popupMap) {
+                popupMap = L.map('mapPopupCanvas', {
+                    center: defaultCenter,
+                    zoom: 14,
+                    attributionControl: false
+                });
+
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 19
+                }).addTo(popupMap);
+
+                stores.forEach((store) => {
+                    L.marker([store.lat, store.lng]).addTo(popupMap).bindPopup(store.name);
+                });
+            }
+
+            if (lastKnownPosition) {
+                popupMap.setView(lastKnownPosition, 16);
+                updateUserMarkers(lastKnownPosition, userAccuracyPreview ? userAccuracyPreview.getRadius() : 15);
+            }
+
+            setTimeout(() => popupMap.invalidateSize(), 120);
+        }
+
+        function closeMapModal() {
+            mapModal.classList.remove('show');
+            mapModal.setAttribute('aria-hidden', 'true');
+        }
+
+        simulateBtn.addEventListener('click', triggerSimulation);
+        resetBtn.addEventListener('click', resetDashboard);
+        locateBtn.addEventListener('click', () => {
+            if (locationWatchId === null) {
+                startLiveLocation();
+            } else {
+                stopLiveLocation();
+            }
+        });
+        openMapBtn.addEventListener('click', openMapModal);
+        closeMapBtn.addEventListener('click', closeMapModal);
+
+        mapModal.addEventListener('click', (event) => {
+            if (event.target === mapModal) closeMapModal();
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') closeMapModal();
+        });
+
+        window.addEventListener('resize', () => {
+            renderStores();
+        });
+
+        initParticlesBackground();
+        renderStores();
+    </script>
+</body>
+</html>
